@@ -249,7 +249,7 @@
         '<td class="rt-sp__ck"><input type="checkbox" aria-label="Select ' + esc(p[3]) + '" data-pick="' + esc(key) + '" data-name="' + esc(p[3]) + '"' + (picked[key] ? ' checked' : '') + '></td>' +
         '<td class="rt-sp__no"><span>' + esc(p[0]) + '</span></td>' +
         '<td class="rt-sp__pn"><b>' + esc(p[3]) + '</b>' + (p[5] ? '<i class="rt-sp__wear">Wear part</i>' : '') +
-        '<code>' + esc(p[1]) + '</code>' + (p[2] ? '<small>INGCO no. ' + esc(p[2]) + '</small>' : '') + '</td>' +
+        '<code>' + esc(p[1]) + '</code>' + (p[2] ? '<small>INGCO no. ' + esc(p[2]) + '</small>' : '') + (p[8] ? '<small class="rt-sp__same">Same part as ' + esc(p[8]) + '</small>' : '') + '</td>' +
         '<td class="rt-sp__qty">' + (p[4] > 1 ? p[4] + ' pcs' : '1 pc') + '</td>' +
         '<td class="rt-sp__act">' + buy + '</td></tr>';
     }).join('');
