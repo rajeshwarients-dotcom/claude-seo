@@ -37,6 +37,19 @@
     [/\bpresure\b/gi, 'pressure'],
     [/\b([a-z]{1,6})\s+(\d{4,}[a-z0-9]*)\b/gi, function (m, a, b) { return (a + b).toUpperCase(); }]
   ];
+  // Live model list: same Shopify File the hub is updated with, so new diagrams need no theme change.
+  var LIST = '/cdn/shop/files/sp-models.json', KEY = 'rtSpModels';
+  function addModels(arr) { if (arr && arr.length) MODELS = ' ' + arr.join(' ').toUpperCase() + ' ' + MODELS; }
+  var modelsReady = (function () {
+    try {
+      var c = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (c && Date.now() - c.t < 3 * 3600e3) { addModels(c.m); return Promise.resolve(); }
+    } catch (e) { /* no storage */ }
+    if (!window.fetch) return Promise.resolve();
+    return window.fetch(LIST + '?h=' + Math.floor(Date.now() / 3600e3)).then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (m) { addModels(m); try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), m: m })); } catch (e) {} })
+      .catch(function () {});
+  })();
   var SPARE_WORDS = /\b(?:spare|spares|rotor|stator|carbon\s*brush|piston|cylinder|gear\s*box|armature)\b/i;
   var SP_CODE = /(?:^|[\s-])sp\s*-?\s*\d+/i;
 
@@ -91,6 +104,7 @@
       var q1 = fix(q0), to1 = route(q1);
       if (to1) { location.replace(to1); return; }
       if (q1 !== q0) { params.set('q', q1); params.set('rtfix', '1'); location.replace('/search?' + params.toString()); return; }
+      modelsReady.then(function () { var to2 = route(q1); if (to2) location.replace(to2); });
     }
   }
 
