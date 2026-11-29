@@ -149,13 +149,11 @@
           if search.results_count == 0
             assign rt_spare = true
           endif
-          for w in 'spare,rotor,stator,armature,carbon,piston,cylinder,gear,-sp-, sp,bearing,switch'
-            assign rt_words = w | split: ','
-            for rw in rt_words
-              if rt_q contains rw
-                assign rt_spare = true
-              endif
-            endfor
+          assign rt_words = 'spare|rotor|stator|armature|carbon|piston|cylinder|gear|-sp-| sp|bearing|switch' | split: '|'
+          for rw in rt_words
+            if rt_q contains rw
+              assign rt_spare = true
+            endif
           endfor
         -%}
         <a class="rt-search-parts{% if rt_spare %} rt-search-parts--strong{% endif %}" href="/pages/spare-parts?q={{ search.terms | url_encode }}">
