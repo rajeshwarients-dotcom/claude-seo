@@ -106,9 +106,15 @@
 
   function card(m) {
     var t0 = Array.isArray(m.img) ? m.img[0] : m.img;
-    var thumb = t0
-      ? '<img src="' + img(t0, 360) + '" alt="INGCO ' + esc(m.m) + ' exploded view" loading="lazy" width="180" height="140">'
-      : '<span class="rt-sp__noimg">No drawing</span>';
+    var thumb;
+    if (m.pi) {
+      thumb = '<img class="rt-sp__photo" src="' + img(m.pi, 360) + '" alt="INGCO ' + esc(m.m) + ' ' + esc(m.n) + '" loading="lazy" width="180" height="140">' +
+        (t0 ? '<img class="rt-sp__inset" src="' + img(t0, 160) + '" alt="" loading="lazy" width="64" height="48">' : '');
+    } else {
+      thumb = t0
+        ? '<img src="' + img(t0, 360) + '" alt="INGCO ' + esc(m.m) + ' exploded view" loading="lazy" width="180" height="140">'
+        : '<span class="rt-sp__noimg">No drawing</span>';
+    }
     return '<a class="rt-sp__card" href="?model=' + encodeURIComponent(m.m) + '" data-open="' + esc(m.m) + '">' +
       '<span class="rt-sp__thumb">' + thumb + '</span>' +
       '<span class="rt-sp__cbody"><b class="rt-sp__code">' + esc(m.m) + '</b>' +
@@ -250,7 +256,9 @@
 
     els.model.innerHTML =
       '<button type="button" class="rt-sp__back" data-back>\u2190 All models</button>' +
-      '<div class="rt-sp__mhead"><div><p class="rt-sp__kicker">' + esc(M.c) + '</p><h2 class="rt-sp__mtitle">INGCO ' + esc(M.m) + '</h2>' +
+      '<div class="rt-sp__mhead">' +
+      (M.pi ? '<button type="button" class="rt-sp__mphoto" data-zoom="' + esc(M.pi) + '" aria-label="Zoom tool photo"><img src="' + img(M.pi, 400) + '" alt="INGCO ' + esc(M.m) + ' ' + esc(M.n) + '" width="200" height="200"><span>Your tool</span></button>' : '') +
+      '<div class="rt-sp__mtext"><p class="rt-sp__kicker">' + esc(M.c) + '</p><h2 class="rt-sp__mtitle">INGCO ' + esc(M.m) + '</h2>' +
       '<p class="rt-sp__mname">' + esc(M.n) + ' \u00b7 ' + P.parts.length + ' parts' + (wearN ? ' \u00b7 ' + wearN + ' wear parts' : '') + '</p></div>' +
       (M.p ? '<a class="button button--secondary rt-sp__tool" href="/products/' + encodeURIComponent(M.p) + '">View this tool</a>' : '') + '</div>' +
       '<div class="rt-sp__layout"><div class="rt-sp__draw">' + figs + '</div>' +
