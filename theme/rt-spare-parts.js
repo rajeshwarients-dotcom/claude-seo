@@ -35,12 +35,27 @@
   function loadParts() {
     if (!partsP) {
       partsP = fetch(D.parts).then(function (r) { return r.json(); }).then(function (j) {
-        parts = j;
+        parts = j; buildCommon(j);
         return j;
       });
     }
     return partsP;
   }
+
+  // INGCO part no. -> how many tools use it (for the "Common part" label)
+  var common = {};
+  function buildCommon(j) {
+    var seen = {};
+    Object.keys(j).forEach(function (m) {
+      (j[m].parts || []).forEach(function (p) {
+        var n = String(p[2] || '').trim().toUpperCase();
+        if (n.length < 6 || seen[n + '|' + m]) return;
+        seen[n + '|' + m] = 1;
+        common[n] = (common[n] || 0) + 1;
+      });
+    });
+  }
+  function commonCount(p) { return common[String(p[2] || '').trim().toUpperCase()] || 0; }
 
   /* ---------- URL ---------- */
   function readUrl() {
@@ -248,7 +263,7 @@
       return '<tr data-row="' + esc(p[1]) + '" data-s="' + esc(low(p[3] + ' ' + p[1] + ' ' + p[2] + ' #' + p[0])) + '"' + (p[5] ? ' data-wear' : '') + '>' +
         '<td class="rt-sp__ck"><input type="checkbox" aria-label="Select ' + esc(p[3]) + '" data-pick="' + esc(key) + '" data-name="' + esc(p[3]) + '"' + (picked[key] ? ' checked' : '') + '></td>' +
         '<td class="rt-sp__no"><span>' + esc(p[0]) + '</span></td>' +
-        '<td class="rt-sp__pn"><b>' + esc(p[3]) + '</b>' + (p[5] ? '<i class="rt-sp__wear">Wear part</i>' : '') +
+        '<td class="rt-sp__pn"><b>' + esc(p[3]) + '</b>' + (p[5] ? '<i class="rt-sp__wear">Wear part</i>' : '') + (commonCount(p) > 1 ? '<i class="rt-sp__common">Common part · fits ' + commonCount(p) + ' tools</i>' : '') +
         '<code>' + esc(p[1]) + '</code>' + (p[2] ? '<small>INGCO no. ' + esc(p[2]) + '</small>' : '') + (p[8] ? '<small class="rt-sp__same">Same part as ' + esc(p[8]) + '</small>' : '') + '</td>' +
         '<td class="rt-sp__qty">' + (p[4] > 1 ? p[4] + ' pcs' : '1 pc') + '</td>' +
         '<td class="rt-sp__act">' + buy + '</td></tr>';
