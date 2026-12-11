@@ -281,7 +281,7 @@
         ? '<a class="rt-sp__buy" href="/products/' + encodeURIComponent(p[6]) + '">' + (money(p[7]) || 'Buy') + '<small>Buy</small></a>'
         : '<button type="button" class="rt-sp__ask" data-ask="' + esc(key) + '">Ask price</button>';
       return '<tr data-row="' + esc(p[1]) + '" data-s="' + esc(low(p[3] + ' ' + p[1] + ' ' + p[2] + ' #' + p[0])) + '"' + (p[5] ? ' data-wear' : '') + '>' +
-        '<td class="rt-sp__ck"><input type="checkbox" aria-label="Select ' + esc(p[3]) + '" data-pick="' + esc(key) + '" data-name="' + esc(p[3]) + '"' + (picked[key] ? ' checked' : '') + '></td>' +
+        '<td class="rt-sp__ck"><input type="checkbox" aria-label="Select ' + esc(p[3]) + '" data-pick="' + esc(key) + '" data-name="' + esc(p[3]) + '"' + (p[6] ? ' data-buy="' + esc(p[6]) + '"' : '') + (picked[key] ? ' checked' : '') + '></td>' +
         '<td class="rt-sp__no"><span>' + esc(p[0]) + '</span></td>' +
         '<td class="rt-sp__pn"><b>' + esc(p[3]) + '</b>' + (p[5] ? '<i class="rt-sp__wear">Wear part</i>' : '') + (commonCount(p) > 1 ? '<button type="button" class="rt-sp__common" data-common="' + esc(commonKey(p)) + '" aria-expanded="false">Common part · fits ' + commonCount(p) + ' tools <span aria-hidden="true">&#9662;</span></button>' : '') +
         '<code>' + esc(p[1]) + '</code>' + (p[2] ? '<small>INGCO no. ' + esc(p[2]) + '</small>' : '') + (p[8] ? '<small class="rt-sp__same">Same part as ' + esc(p[8]) + '</small>' : '') + '</td>' +
@@ -300,7 +300,7 @@
       '<div class="rt-sp__parts"><div class="rt-sp__ptools">' +
       '<input type="search" placeholder="Filter by number, name or code" data-pfilter aria-label="Filter parts">' +
       (wearN ? '<label class="rt-sp__wtoggle"><input type="checkbox" data-wonly> Wear parts only</label>' : '') + '</div>' +
-      '<p class="rt-sp__tip">Match the number on the drawing with <b>No.</b> below. Tick the parts you need and send one WhatsApp enquiry.</p>' +
+      '<p class="rt-sp__tip">Match the number on the drawing with <b>No.</b> below. Tick the parts you need: parts with a price go to your cart together, the rest come to us as one WhatsApp enquiry.</p>' +
       '<div class="rt-sp__tablewrap"><table class="rt-sp__table"><thead><tr><th></th><th>No.</th><th>Part</th><th>Pack</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div></div>';
 
     document.title = 'INGCO ' + M.m + ' spare parts & exploded view | ' + document.title.split('|').pop().trim();
@@ -332,7 +332,7 @@
     var t = e.target;
     if (t.matches('[data-pick]')) {
       var k = t.getAttribute('data-pick');
-      if (t.checked) picked[k] = { key: k, name: t.getAttribute('data-name') };
+      if (t.checked) picked[k] = { key: k, name: t.getAttribute('data-name'), buy: t.getAttribute('data-buy') || '' };
       else delete picked[k];
       t.closest('tr').classList.toggle('is-picked', t.checked);
       renderBar();
@@ -371,11 +371,79 @@
     if (!list.length) return;
     els.barCount.textContent = list.length + (list.length > 1 ? ' parts' : ' part') + ' selected';
     els.barGo.href = waLink(list);
+    var nb = list.filter(function (x) { return x.buy; }).length;
+    els.barCart.hidden = !nb;
+    els.barCart.disabled = false;
+    els.barCart.textContent = 'Add ' + nb + ' to cart';
+    els.barGo.textContent = nb === list.length ? 'WhatsApp' : 'Ask on WhatsApp';
   }
   els.barClear.addEventListener('click', function () {
     picked = {};
     els.model.querySelectorAll('[data-pick]:checked').forEach(function (c) { c.checked = false; c.closest('tr').classList.remove('is-picked'); });
     renderBar();
+  });
+
+  /* ---------- add selected parts to cart ---------- */
+  els.barCart = document.createElement('button');
+  els.barCart.type = 'button';
+  els.barCart.className = 'rt-sp__bar-cart';
+  els.barCart.hidden = true;
+  els.bar.insertBefore(els.barCart, els.barGo);
+  var toastT;
+  function toast(msg) {
+    var t = $('.rt-sp__toast') || document.createElement('div');
+    t.className = 'rt-sp__toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+    if (!t.parentNode) root.appendChild(t);
+    t.hidden = false; clearTimeout(toastT);
+    toastT = setTimeout(function () { t.hidden = true; }, 5000);
+  }
+  function uncheck(key) {
+    delete picked[key];
+    els.model.querySelectorAll('[data-pick]').forEach(function (c) {
+      if (c.getAttribute('data-pick') === key) { c.checked = false; c.closest('tr').classList.remove('is-picked'); }
+    });
+  }
+  els.barCart.addEventListener('click', function () {
+    var list = Object.keys(picked).map(function (k) { return picked[k]; }).filter(function (x) { return x.buy; });
+    if (!list.length) return;
+    els.barCart.disabled = true; els.barCart.textContent = 'Adding…';
+    var byHandle = {};
+    list.forEach(function (x) { (byHandle[x.buy] = byHandle[x.buy] || []).push(x); });
+    var handles = Object.keys(byHandle);
+    Promise.all(handles.map(function (h) {
+      return fetch('/products/' + encodeURIComponent(h) + '.js').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    })).then(function (prods) {
+      var items = [], added = [], out = [];
+      prods.forEach(function (pr, i) {
+        var v = pr && (pr.variants || []).filter(function (x) { return x.available; })[0];
+        if (v) { items.push({ id: v.id, quantity: 1 }); added = added.concat(byHandle[handles[i]]); }
+        else { out = out.concat(byHandle[handles[i]]); byHandle[handles[i]].forEach(function (x) { if (picked[x.key]) picked[x.key].buy = ''; }); }
+      });
+      if (!items.length) {
+        toast('Sorry, ' + (out.length > 1 ? 'these parts are' : 'this part is') + ' out of stock right now. Ask us on WhatsApp.');
+        renderBar(); return;
+      }
+      var drawer = document.querySelector('cart-drawer');
+      var body = { items: items };
+      if (drawer && drawer.getSectionsToRender) {
+        body.sections = drawer.getSectionsToRender().map(function (s) { return s.id; });
+        body.sections_url = location.pathname;
+      }
+      return fetch((window.routes && window.routes.cart_add_url ? window.routes.cart_add_url : '/cart/add') + '.js', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body)
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+        if (!res.ok) { toast(res.j.description || res.j.message || 'Could not add to cart. Please try again.'); renderBar(); return; }
+        added.forEach(function (x) { uncheck(x.key); });
+        renderBar();
+        toast(added.length + (added.length > 1 ? ' parts' : ' part') + ' added to cart' +
+          (out.length ? '. ' + out.length + ' out of stock, still ticked for WhatsApp.' : '.'));
+        document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true }));
+        if (drawer && res.j.sections && drawer.renderContents) {
+          if (drawer.classList.contains('is-empty')) drawer.classList.remove('is-empty');
+          try { drawer.renderContents(res.j); } catch (err) { location.href = '/cart'; }
+        } else if (!drawer) { location.href = '/cart'; }
+      });
+    }).catch(function () { toast('Could not add to cart. Please try again.'); renderBar(); });
   });
 
   /* ---------- zoom viewer ---------- */
