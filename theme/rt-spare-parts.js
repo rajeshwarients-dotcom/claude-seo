@@ -42,8 +42,8 @@
     return partsP;
   }
 
-  // INGCO part no. -> how many tools use it (for the "Common part" label)
-  var common = {};
+  // INGCO part no. -> the tools that use it (for the "Common part" button)
+  var common = {}, commonList = {};
   function buildCommon(j) {
     var seen = {};
     Object.keys(j).forEach(function (m) {
@@ -52,10 +52,30 @@
         if (n.length < 6 || seen[n + '|' + m]) return;
         seen[n + '|' + m] = 1;
         common[n] = (common[n] || 0) + 1;
+        (commonList[n] = commonList[n] || []).push([m, p[1], p[6], p[7], p[3]]);
       });
     });
   }
-  function commonCount(p) { return common[String(p[2] || '').trim().toUpperCase()] || 0; }
+  function commonKey(p) { return String(p[2] || '').trim().toUpperCase(); }
+  function commonCount(p) { return common[commonKey(p)] || 0; }
+  function toggleFits(btn) {
+    var td = btn.closest('td'), open = td.querySelector('.rt-sp__fits');
+    if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
+    var here = norm(state.model);
+    var list = (commonList[btn.getAttribute('data-common')] || []).filter(function (r) { return norm(r[0]) !== here; });
+    list.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+    var li = list.map(function (r) {
+      var M = byModel[norm(r[0])] || {};
+      var buy = r[2] ? '<em>' + (money(r[3]) || 'Buy') + '</em>' : '';
+      return '<li><a href="?model=' + encodeURIComponent(r[0]) + '&amp;part=' + encodeURIComponent(r[1]) + '" data-open="' + esc(r[0]) + '" data-hl="' + esc(r[1]) + '">' +
+        '<b>' + esc(r[0]) + '</b><span>' + esc(M.n || '') + ' · ' + esc(r[1]) + '</span>' + buy + '</a></li>';
+    }).join('');
+    var box = document.createElement('div');
+    box.className = 'rt-sp__fits';
+    box.innerHTML = '<p>Same part also fits ' + list.length + ' other tool' + (list.length === 1 ? '' : 's') + ':</p><ul>' + li + '</ul>';
+    td.appendChild(box);
+    btn.setAttribute('aria-expanded', 'true');
+  }
 
   /* ---------- URL ---------- */
   function readUrl() {
@@ -263,7 +283,7 @@
       return '<tr data-row="' + esc(p[1]) + '" data-s="' + esc(low(p[3] + ' ' + p[1] + ' ' + p[2] + ' #' + p[0])) + '"' + (p[5] ? ' data-wear' : '') + '>' +
         '<td class="rt-sp__ck"><input type="checkbox" aria-label="Select ' + esc(p[3]) + '" data-pick="' + esc(key) + '" data-name="' + esc(p[3]) + '"' + (picked[key] ? ' checked' : '') + '></td>' +
         '<td class="rt-sp__no"><span>' + esc(p[0]) + '</span></td>' +
-        '<td class="rt-sp__pn"><b>' + esc(p[3]) + '</b>' + (p[5] ? '<i class="rt-sp__wear">Wear part</i>' : '') + (commonCount(p) > 1 ? '<i class="rt-sp__common">Common part · fits ' + commonCount(p) + ' tools</i>' : '') +
+        '<td class="rt-sp__pn"><b>' + esc(p[3]) + '</b>' + (p[5] ? '<i class="rt-sp__wear">Wear part</i>' : '') + (commonCount(p) > 1 ? '<button type="button" class="rt-sp__common" data-common="' + esc(commonKey(p)) + '" aria-expanded="false">Common part · fits ' + commonCount(p) + ' tools <span aria-hidden="true">&#9662;</span></button>' : '') +
         '<code>' + esc(p[1]) + '</code>' + (p[2] ? '<small>INGCO no. ' + esc(p[2]) + '</small>' : '') + (p[8] ? '<small class="rt-sp__same">Same part as ' + esc(p[8]) + '</small>' : '') + '</td>' +
         '<td class="rt-sp__qty">' + (p[4] > 1 ? p[4] + ' pcs' : '1 pc') + '</td>' +
         '<td class="rt-sp__act">' + buy + '</td></tr>';
@@ -295,6 +315,8 @@
 
   els.model.addEventListener('click', function (e) {
     if (e.target.closest('[data-back]')) { closeModel(true); renderList(); return; }
+    var cmn = e.target.closest('[data-common]');
+    if (cmn) { toggleFits(cmn); return; }
     var z = e.target.closest('[data-zoom]');
     if (z) { openZoom(z.getAttribute('data-zoom')); return; }
     var ask = e.target.closest('[data-ask]');
